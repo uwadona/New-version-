@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>RwaConnect</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body { font-family: Arial; background: #f0f2f5; margin: 0; }
+.header { background: #1877f2; color: white; padding: 15px; text-align: center; font-size: 24px; font-weight: bold; }
+.container { max-width: 600px; margin: 20px auto; padding: 10px; }
+.box { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+input, textarea { width: 95%; padding: 10px; margin: 5px 0; border: 1px solid #ddd; border-radius: 5px; }
+button { background: #1877f2; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+.post { border-bottom: 1px solid #eee; padding: 10px 0; }
+.post b { color: #1877f2; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="header">RwaConnect</div>
+<div class="container">
+
+<div id="auth" class="box">
+  <h3>Join RwaConnect</h3>
+  <input id="username" placeholder="Choose Username">
+  <button onclick="signup()">Sign Up</button>
+</div>
+
+<div id="app" class="hidden">
+  <div class="box">
+    <h3>Welcome, <span id="user"></span></h3>
+    <textarea id="postText" placeholder="What's on your mind?"></textarea>
+    <button onclick="addPost()">Post</button>
+  </div>
+  <div id="feed" class="box">
+    <h3>Feed</h3>
+  </div>
+</div>
+
+</div>
+
+<script>
+// YOUR JSONBIN KEYS
+const BIN_ID = "6a48aaa5da38895dfe2bfd9c";
+const API_KEY = "$2a$10$id/2jLjJW8IDcqOqWpYacePMtFIDFw2VDUZfOSPTG98VPivZRNy1m";
+const URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+
+let currentUser = localStorage.getItem("rwaconnect_user");
+let db = { users: [], posts: [] };
+
+// Load data from JSONBin
+async function loadDB() {
+  const res = await fetch(URL + "/latest", {
+    headers: { "X-Master-Key": API_KEY }
+  });
+  db = await res.json();
+  db = db.record;
+  showFeed();
+}
+
+// Save data to JSONBin
+async function saveDB() {
+  await fetch(URL, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Master-Key": API_KEY
+    },
+    body: JSON.stringify(db)
+  });
+}
+
+// Sign up
+function signup() {
+  const name = document.getElementById("username").value.trim();
+  if (!name) return alert("Enter username");
+  if (db.users.includes(name)) return alert("Username taken");
+  
+  db.users.push(name);
+  saveDB();
+  currentUser = name;
+  localStorage.setItem("rwaconnect_user", name);
+  showApp();
+}
+
+function showApp() {
+  document.getElementById("auth").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("user").innerText = currentUser;
+  loadDB();
+  setInterval(loadDB, 3000); // auto refresh every 3 seconds
+}
+
+function showFeed() {
+  let html = "";
+  db.posts.reverse().forEach(p => {
+    html += `<div class="post"><b>${p.user}</b>: ${p.text}</div>`;
+  });
+  document.getElementById("feed").innerHTML = "<h3>Feed</h3>" + html;
+}
+
+function addPost() {
+  const text = document.getElementById("postText").value.trim();
+  if (!text) return;
+  db.posts.push({ user: currentUser, text: text, time: Date.now() });
+  document.getElementById("postText").value = "";
+  saveDB();
+  loadDB();
+}
+
+// Check if already logged in
+if (currentUser) showApp();
+</script>
+</body>
+</html>
